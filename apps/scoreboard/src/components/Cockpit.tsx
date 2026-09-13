@@ -6,8 +6,9 @@ import { useBenchmarkRuns, useReveal } from "../lib/useBenchmarkRuns";
 import { useReducedMotion } from "../lib/useReducedMotion";
 import { Canopy, Compass, FlightTarget, Planet, Radar, Ship, Starfield } from "./CockpitScene";
 
-function Icon({ name }: { name: "chart" | "expand" | "close" | "help" | "link" }) {
+function Icon({ name }: { name: "chart" | "expand" | "close" | "help" | "link" | "play" }) {
   const paths = {
+    play: <path d="M8 5l11 7-11 7Z" />,
     chart: <><path d="M4 19h16M7 15v-4M12 15V5M17 15V8" /></>,
     expand: <path d="M9 4H4v5M15 4h5v5M4 15v5h5M20 15v5h-5" />,
     close: <path d="M6 6l12 12M6 18L18 6" />,
@@ -129,7 +130,7 @@ export default function Cockpit() {
       <div className="cockpit-top-rail cockpit-top-rail--right" aria-hidden="true" />
 
       <header className="cockpit-header">
-        <div className="cockpit-brand"><span className="cockpit-brand-mark" aria-hidden="true">G</span><div><h1>Gauntlet</h1><span>Autonomous agent flight deck</span></div></div>
+        <div className="cockpit-brand"><span className="cockpit-brand-mark" aria-hidden="true">G</span><div><h1>Gauntlet</h1><span>Autonomous agent flight deck</span></div><button className="cockpit-tool cockpit-explore-demo" aria-label="Explore the demo" onClick={exploreDemo}><Icon name="play" /><span aria-hidden="true">Explore the demo</span></button></div>
         <div className="cockpit-header-center">
           <span className={`cockpit-source-label${sampleMode ? " cockpit-source-label--demo" : ""}`}><i />{sampleMode ? "DEMO · ILLUSTRATIVE DATA" : api.feedLabel}</span>
           <span className="cockpit-header-motto">A confident agent is not a successful agent.</span>
@@ -196,7 +197,7 @@ export default function Cockpit() {
       </section>
 
       <footer className="cockpit-controls">
-        <div className="cockpit-data-controls"><div className="cockpit-data-toggle" role="group" aria-label="Data source"><button aria-pressed={sampleMode} onClick={() => { autoSelectedRef.current = api.scope; setSource("demo"); setRunChoice(""); }}>Demo</button><button aria-pressed={!sampleMode} onClick={() => { setSource("recorded"); setRunChoice(""); }}>Recorded</button></div><button className="cockpit-action cockpit-explore-demo" onClick={exploreDemo}>Explore the demo</button><button className={`cockpit-api-state cockpit-api-state--${api.status}`} onClick={api.refresh} title={api.error || "Refresh results from the v2 API"}><i />{api.status === "connected" ? `Live · ${api.runs.length} runs` : api.status === "connecting" ? "Connecting to API" : api.origin === "recorded" ? "Pilot export · offline" : "API offline · retry"}</button></div>
+        <div className="cockpit-data-controls"><div className="cockpit-data-toggle" role="group" aria-label="Data source"><button aria-pressed={sampleMode} onClick={() => { autoSelectedRef.current = api.scope; setSource("demo"); setRunChoice(""); }}>Demo</button><button aria-pressed={!sampleMode} onClick={() => { setSource("recorded"); setRunChoice(""); }}>Recorded</button></div><button className={`cockpit-api-state cockpit-api-state--${api.status}`} onClick={api.refresh} title={api.error || "Refresh results from the v2 API"}><i />{api.status === "connected" ? `Live · ${api.runs.length} runs` : api.status === "connecting" ? "Connecting to API" : api.origin === "recorded" ? "Pilot export · offline" : "API offline · retry"}</button></div>
         <span className="cockpit-footer-note">{sampleMode ? "ILLUSTRATIVE DATA · NO AGENT RUNNING" : "READ-ONLY · NO AGENTS LAUNCHED FROM HERE"}</span>
       </footer>
       {toast && <div className="cockpit-toast" role="status">{toast}</div>}

@@ -221,8 +221,9 @@
 .cockpit-controls { position: absolute; left: 3.6%; right: 3.6%; bottom: 2.2%; display: flex; align-items: center; justify-content: space-between; gap: 25px; border-top: 1px solid #94633336; padding-top: 11px; }
 .cockpit-data-controls { display: flex; align-items: center; gap: 15px; }
 .cockpit-data-toggle { display: flex; gap: 4px; }
-/* Always-available shortcut to the demo start (Sector 01 / Test 01), not just in the empty-state panel. */
-.cockpit-explore-demo { padding: 5px 10px; font-size: 9px !important; letter-spacing: .06em; white-space: nowrap; }
+/* Always-available shortcut to the demo start (Sector 01 / Test 01). Lives in the header so it's
+   visible on load even when a short window pushes the bottom controls below the fold. */
+.cockpit-explore-demo { margin-left: 14px; color: var(--hud-bright); border-color: var(--hud-line); background: #f1933714; white-space: nowrap; }
 .cockpit-data-toggle button { border: 0; border-bottom: 1px solid transparent; background: transparent; color: #9f8265; text-transform: uppercase; font-size: 9px !important; padding: 6px 3px; }
 .cockpit-data-toggle button[aria-pressed="true"] { color: #ffc17b; border-bottom-color: var(--hud); }
 .cockpit-api-state { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: #a68b6c; font-size: 8px !important; padding: 5px 0; text-align: left; }
@@ -365,7 +366,7 @@
   .cockpit-source-label { justify-content: flex-start; font-size: 8px; }
   .cockpit-header-motto { display: none; }
   .cockpit-header-actions { gap: 0; }
-  .cockpit-results-button span, .cockpit-byoa-button span { display: none; }
+  .cockpit-results-button span, .cockpit-byoa-button span, .cockpit-explore-demo span { display: none; }
   .cockpit-tool { padding: 7px; min-height: 40px; }
   .cockpit-tool:last-child { display: none; }
   .cockpit-top-coordinates, .cockpit-compass { display: none; }
