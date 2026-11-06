@@ -8,7 +8,7 @@ import { Canopy, Compass, FlightTarget, Planet, Radar, Ship, Starfield } from ".
 
 function Icon({ name }: { name: "chart" | "expand" | "close" | "help" | "link" | "play" }) {
   const paths = {
-    play: <path d="M8 5l11 7-11 7Z" />,
+    play: <path d="M8 5l11 7-11 7Z" fill="currentColor" />,
     chart: <><path d="M4 19h16M7 15v-4M12 15V5M17 15V8" /></>,
     expand: <path d="M9 4H4v5M15 4h5v5M4 15v5h5M20 15v5h-5" />,
     close: <path d="M6 6l12 12M6 18L18 6" />,
