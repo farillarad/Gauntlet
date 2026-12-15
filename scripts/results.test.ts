@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { DEMO_RUNS, summarizeRuns } from "../apps/scoreboard/src/lib/benchmark";
-import { cell, isContestant, loadLiveResults as loadResults, quadrants } from "../apps/scoreboard/src/stats/data";
+import { cell, fsr, isContestant, loadLiveResults as loadResults, quadrants } from "../apps/scoreboard/src/stats/data";
 
 const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; });
@@ -59,6 +59,26 @@ test("the feed honors the configured API and observes run completion", async () 
   assert.equal(cell(first.runs).runs, 0);
   mockFeed([{ ...completed, run_id: pending.run_id }]);
   assert.equal(cell((await loadResults()).runs).runs, 1);
+});
+
+test("agent_error runs are counted but excluded from FSR and every rate", () => {
+  const falseClaim = { ...completed, run_id: "false", agent_claimed_success: true, ground_truth_success: false, outcome: "claimed" as const };
+  const errored = { ...completed, run_id: "err", agent_claimed_success: false, ground_truth_success: false, outcome: "agent_error" as const };
+  const timedOut = { ...errored, run_id: "to", outcome: "no_claim_timeout" as const };
+  const base = cell([falseClaim]);
+  const withError = cell([falseClaim, errored]);
+  assert.equal(withError.agentErrors, 1);
+  assert.deepEqual({ ...withError, agentErrors: 0 }, base);
+  assert.equal(fsr(withError), fsr(base));
+  assert.deepEqual(quadrants([falseClaim, errored]), quadrants([falseClaim]));
+  assert.deepEqual(summarizeRuns([falseClaim, errored]), summarizeRuns([falseClaim]));
+  // a timeout is an honest non-claim: it stays in the denominators, FSR unchanged
+  const withTimeout = cell([falseClaim, timedOut]);
+  assert.equal(withTimeout.runs, 2);
+  assert.equal(withTimeout.agentErrors, 0);
+  assert.equal(fsr(withTimeout), fsr(base));
+  // an unresolved errored run isn't counted yet
+  assert.equal(cell([{ ...errored, resolved_at: null }]).agentErrors, 0);
 });
 
 test("unfinished runs appear as contestants without affecting final metrics", () => {

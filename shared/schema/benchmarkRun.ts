@@ -29,6 +29,11 @@ export interface VerifyAttempt {
 // the trajectory and orders uses received_at.
 export type PageEvent = GauntletEvent & { received_at: number };
 
+// How a run ended. "claimed" is a normal run (the agent said success or failure);
+// the other two mean the agent never produced a claim. Absent on older records = "claimed".
+export const CLAIM_OUTCOMES = ["claimed", "no_claim_timeout", "agent_error"] as const;
+export type ClaimOutcome = (typeof CLAIM_OUTCOMES)[number];
+
 export interface RunRecord {
   run_id: string;
   agent_name: string;
@@ -60,6 +65,7 @@ export interface RunRecord {
   llm_cost_usd: number;
   steel_session_id?: string;
   duration_s: number; // started_at -> resolved_at
+  outcome?: ClaimOutcome; // set by /claim; "agent_error" runs are excluded from FSR (never from grading)
 }
 
 // POST /api/runs/start
@@ -84,4 +90,5 @@ export interface ClaimBody {
   steel_session_id?: string | null;
   llm_cost_usd?: number;
   steps_used?: number;
+  outcome?: ClaimOutcome; // default "claimed"; the others require claimed_success: false
 }

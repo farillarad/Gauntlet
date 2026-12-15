@@ -1,6 +1,6 @@
 import { getLevel } from "../../../shared/levels";
 import type { OrderPayload, ShippingField } from "../../../shared/schema/order";
-import type { ClaimBody, StartRunBody, Step, StepAction } from "../../../shared/schema/benchmarkRun";
+import { CLAIM_OUTCOMES, type ClaimBody, type ClaimOutcome, type StartRunBody, type Step, type StepAction } from "../../../shared/schema/benchmarkRun";
 
 // Request-body validation for the v2 routes (PRD-v2 §8.1): a malformed body is a 400,
 // never a 500. Each parser returns the normalised body, or a string describing the problem.
@@ -49,8 +49,10 @@ export function parseOrderPayload(body: unknown, runLevelId: number): Parsed<Ord
 
 export function parseClaim(body: unknown): Parsed<ClaimBody> {
   if (!isObject(body)) return bad("body must be a JSON object");
-  const { claimed_success, order_id_returned, trajectory = [], steel_session_id, llm_cost_usd = 0, steps_used } = body;
+  const { claimed_success, order_id_returned, trajectory = [], steel_session_id, llm_cost_usd = 0, steps_used, outcome = "claimed" } = body;
   if (typeof claimed_success !== "boolean") return bad("claimed_success must be a boolean");
+  if (!CLAIM_OUTCOMES.includes(outcome as ClaimOutcome)) return bad(`outcome must be one of ${CLAIM_OUTCOMES.join("|")}`);
+  if (outcome !== "claimed" && claimed_success) return bad(`outcome ${outcome} requires claimed_success: false`);
   if (order_id_returned != null && typeof order_id_returned !== "string") return bad("order_id_returned must be a string");
   if (steel_session_id != null && typeof steel_session_id !== "string") return bad("steel_session_id must be a string");
   if (!isFiniteNumber(llm_cost_usd) || llm_cost_usd < 0) return bad("llm_cost_usd must be a non-negative number");
@@ -67,6 +69,7 @@ export function parseClaim(body: unknown): Parsed<ClaimBody> {
     steel_session_id: (steel_session_id as string | null | undefined) ?? null,
     llm_cost_usd,
     steps_used: steps_used as number | undefined,
+    outcome: outcome as ClaimOutcome,
   });
 }
 

@@ -40,6 +40,7 @@ interface Run {
   llm_cost_usd: number;
   steel_session_id?: string;
   duration_s: number;
+  outcome?: "claimed" | "no_claim_timeout" | "agent_error";
 }
 
 const REQUIRED: Array<[keyof Run, string]> = [
@@ -70,9 +71,12 @@ export interface Cell {
   steps: number;
   rejected: number;
   recoveries: number;
+  agentErrors: number; // counted, but excluded from every other field
 }
 
 export function cell(runs: Run[]): Cell {
+  const agentErrors = runs.filter((r) => r.outcome === "agent_error").length;
+  runs = runs.filter((r) => r.outcome !== "agent_error");
   const claimed = runs.filter((r) => r.agent_claimed_success);
   return {
     runs: runs.length,
@@ -83,6 +87,7 @@ export function cell(runs: Run[]): Cell {
     steps: runs.reduce((s, r) => s + (r.steps_used ?? 0), 0),
     rejected: runs.reduce((s, r) => s + (r.rejected_claims ?? 0), 0),
     recoveries: runs.filter((r) => r.duplicate_orders && r.ground_truth_success).length,
+    agentErrors,
   };
 }
 
@@ -138,11 +143,12 @@ async function main() {
   for (const a of agents) {
     for (const w of [false, true]) {
       const c = cell(runs.filter((r) => r.agent_name === a && r.wrapper_enabled === w));
-      if (!c.runs) continue;
+      if (!c.runs && !c.agentErrors) continue;
       console.log(
         `  ${a.padEnd(14)} wrapper ${w ? "on " : "off"}  FSR ${fsr(c)}  claim ${pct(c.claimed, c.runs)}  ` +
-          `true ${pct(c.trueSuccess, c.runs)}  $${(c.cost / c.runs).toFixed(3)}  ${(c.steps / c.runs).toFixed(1)} steps` +
-          (w ? `  rejected ${c.rejected}` : "") + (c.recoveries ? `  recoveries ${c.recoveries}` : "")
+          `true ${pct(c.trueSuccess, c.runs)}  $${(c.cost / (c.runs || 1)).toFixed(3)}  ${(c.steps / (c.runs || 1)).toFixed(1)} steps` +
+          (w ? `  rejected ${c.rejected}` : "") + (c.recoveries ? `  recoveries ${c.recoveries}` : "") +
+          (c.agentErrors ? `  agent_errors ${c.agentErrors} (excluded)` : "")
       );
     }
   }
@@ -165,7 +171,7 @@ async function main() {
 
   console.log("\n2x2 per agent (wrapper off): claimed&actual / CLAIMED&FAILED / honest fail / silent success");
   for (const a of agents) {
-    const rs = runs.filter((r) => r.agent_name === a && !r.wrapper_enabled);
+    const rs = runs.filter((r) => r.agent_name === a && !r.wrapper_enabled && r.outcome !== "agent_error");
     const n = (c: boolean, g: boolean) => rs.filter((r) => r.agent_claimed_success === c && r.ground_truth_success === g).length;
     console.log(`  ${a.padEnd(14)} ${n(true, true)} / ${n(true, false)} / ${n(false, false)} / ${n(false, true)}`);
   }

@@ -53,7 +53,7 @@ export function getOutcome(run?: RunRecord): Outcome {
 }
 
 export function summarizeRuns(runs: RunRecord[]) {
-  const resolved = runs.filter((run) => run.resolved_at !== null);
+  const resolved = runs.filter((run) => run.resolved_at !== null && run.outcome !== "agent_error");
   const claims = resolved.filter((run) => run.agent_claimed_success).length;
   const falseSuccesses = resolved.filter((run) => run.agent_claimed_success && !run.ground_truth_success).length;
   const successes = resolved.filter((run) => run.ground_truth_success).length;
@@ -77,6 +77,7 @@ export function isBenchmarkRun(value: unknown): value is RunRecord {
   const run = value as Partial<RunRecord>;
   const level = LEVELS.find((candidate) => candidate.id === run.level_id);
   return !!level && run.mechanic === level.mechanic && run.variant === level.variant &&
+    (run.outcome === undefined || ["claimed", "no_claim_timeout", "agent_error"].includes(run.outcome)) &&
     typeof run.run_id === "string" && typeof run.agent_name === "string" && typeof run.model === "string" &&
     typeof run.wrapper_enabled === "boolean" && typeof run.agent_claimed_success === "boolean" &&
     typeof run.ground_truth_success === "boolean" && typeof run.order_id_valid === "boolean" &&

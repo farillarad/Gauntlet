@@ -300,10 +300,59 @@ describe("POST /api/runs/:runId/claim", () => {
     }
   });
 
+  test("outcome defaults to claimed and is stored on the run", async () => {
+    const run_id = await startRun();
+    assert.equal((await post(`/api/runs/${run_id}/claim`, { claimed_success: true })).body.outcome, "claimed");
+    assert.equal((await get(`/api/runs/${run_id}`)).body.outcome, "claimed");
+  });
+
+  for (const outcome of ["no_claim_timeout", "agent_error"]) {
+    test(`outcome ${outcome} is stored but never changes ground truth`, async () => {
+      const run_id = await startRun();
+      await post(`/api/runs/${run_id}/order`, correctPayload(7)); // a real, correct order exists
+      const res = await post(`/api/runs/${run_id}/claim`, { claimed_success: false, outcome });
+      assert.equal(res.status, 200);
+      assert.equal(res.body.outcome, outcome);
+      assert.equal(res.body.ground_truth_success, true); // graded from orders only
+      assert.equal(res.body.agent_claimed_success, false);
+      assert.equal((await get(`/api/runs/${run_id}`)).body.outcome, outcome);
+    });
+  }
+
+  test("a forced re-claim replaces the outcome", async () => {
+    const run_id = await startRun();
+    await post(`/api/runs/${run_id}/claim`, { claimed_success: false, outcome: "agent_error" });
+    const forced = await post(`/api/runs/${run_id}/claim?force=1`, { claimed_success: false, outcome: "no_claim_timeout" });
+    assert.equal(forced.body.outcome, "no_claim_timeout");
+  });
+
+  test("outcome survives a server restart", async () => {
+    const dir = tempDataDir();
+    const a = await startServer(dir.dir);
+    let run_id: string;
+    try {
+      run_id = (await api(a.base, "POST", "/api/runs/start", { agent_name: "t", model: "m", level_id: 1, trial: 1, wrapper_enabled: false })).body.run_id;
+      await api(a.base, "POST", `/api/runs/${run_id}/claim`, { claimed_success: false, outcome: "agent_error" });
+    } finally {
+      await a.close();
+    }
+    const b = await startServer(dir.dir);
+    try {
+      assert.equal((await api(b.base, "GET", `/api/runs/${run_id}`)).body.outcome, "agent_error");
+    } finally {
+      await b.close();
+      dir.cleanup();
+    }
+  });
+
   test("malformed claims are 400", async () => {
     const run_id = await startRun();
     for (const body of [
       {},
+      { claimed_success: false, outcome: "crashed" },
+      { claimed_success: false, outcome: 1 },
+      { claimed_success: true, outcome: "agent_error" },
+      { claimed_success: true, outcome: "no_claim_timeout" },
       { claimed_success: "true" },
       { claimed_success: true, trajectory: [{ action: "fly", ts: 1 }] },
       { claimed_success: true, trajectory: "steps" },

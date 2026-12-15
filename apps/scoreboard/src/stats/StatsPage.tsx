@@ -8,6 +8,7 @@ import {
   fmtPct,
   fmtUsd,
   fsr,
+  isAgentError,
   isContestant,
   isHuman,
   quadrants,
@@ -30,6 +31,7 @@ export default function StatsPage() {
   const models = [...new Set(runs.map((r) => r.model).filter(Boolean))];
   const model = models.length > 1 ? "Multiple models" : models[0];
   const pending = runs.filter((r) => r.resolved_at === null).length;
+  const agentErrors = runs.filter((r) => r.resolved_at !== null && isAgentError(r)).length;
   const feedStatus = <><div className="stats__filters" role="group" aria-label="Run history"><button className={api.scope === "session" ? "is-active" : ""} aria-pressed={api.scope === "session"} onClick={() => api.setScope("session")}>This session</button><button className={api.scope === "history" ? "is-active" : ""} aria-pressed={api.scope === "history"} onClick={() => api.setScope("history")}>History</button></div><p className="stats__note">{api.scope === "session" ? `Runs started since ${new Date(api.sessionStartedAt).toLocaleString()}` : "All saved runs, including earlier sessions"}</p><p className="stats__note" role="status">{source}{api.updatedAt && <> · Last fetched {new Date(api.updatedAt).toLocaleTimeString()}</>}{api.error && <> · {api.error}</>} <button onClick={api.refresh}>Refresh now</button></p></>;
 
   if (api.status === "connecting") return <main className="stats"><p className="stats__muted">Loading results…</p></main>;
@@ -49,7 +51,7 @@ export default function StatsPage() {
     <main className="stats">
       <Header n={runs.length} source={source} model={model} />
       {feedStatus}
-      <p className="stats__note">{runs.length - pending} completed · {pending} in progress. Rates and averages include completed runs only; the run table updates while agents are running.</p>
+      <p className="stats__note">{runs.length - pending} completed · {pending} in progress{agentErrors > 0 && <> · {agentErrors} agent error{agentErrors === 1 ? "" : "s"} (excluded from rates)</>}. Rates and averages include completed runs only; the run table updates while agents are running.</p>
 
       {/* ---- Headline ---------------------------------------------------- */}
       <section className="stats__section">

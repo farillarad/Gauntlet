@@ -189,6 +189,7 @@ export class RunStore {
     run.trajectory = body.trajectory ?? [];
     run.steps_used = body.steps_used ?? run.trajectory.length;
     run.llm_cost_usd = body.llm_cost_usd ?? 0;
+    run.outcome = body.outcome ?? "claimed"; // reporting only; never read by regrade/evaluateOrders
     if (body.steel_session_id) run.steel_session_id = body.steel_session_id;
     else delete run.steel_session_id;
 
