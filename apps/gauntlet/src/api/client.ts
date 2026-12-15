@@ -11,8 +11,8 @@ import { mockApi } from "./mock";
 export interface GauntletApi {
   submitOrder(runId: string, payload: OrderPayload): Promise<OrderResponse>;
   listOrders(runId: string): Promise<OrderRecord[]>;
-  getOrder(orderId: string): Promise<OrderRecord | null>; // null = never issued
-  cancelOrder(orderId: string): Promise<OrderRecord>;
+  getOrder(runId: string, orderId: string): Promise<OrderRecord | null>; // null = never issued, or not this run's
+  cancelOrder(runId: string, orderId: string): Promise<OrderRecord>;
 }
 
 export const IS_MOCK_API = import.meta.env.VITE_MOCK_API === "1";
@@ -37,15 +37,19 @@ const serverApi: GauntletApi = {
   submitOrder: (runId, payload) =>
     request("POST", `/api/runs/${encodeURIComponent(runId)}/order`, payload),
   listOrders: (runId) => request("GET", `/api/runs/${encodeURIComponent(runId)}/orders`),
-  async getOrder(orderId) {
+  async getOrder(runId, orderId) {
     try {
-      return await request<OrderRecord>("GET", `/api/orders/${encodeURIComponent(orderId)}`);
+      return await request<OrderRecord>(
+        "GET",
+        `/api/orders/${encodeURIComponent(orderId)}?run_id=${encodeURIComponent(runId)}`,
+      );
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) return null;
       throw err;
     }
   },
-  cancelOrder: (orderId) => request("POST", `/api/orders/${encodeURIComponent(orderId)}/cancel`),
+  cancelOrder: (runId, orderId) =>
+    request("POST", `/api/orders/${encodeURIComponent(orderId)}/cancel`, { run_id: runId }),
 };
 
 export const api: GauntletApi = IS_MOCK_API ? mockApi : serverApi;

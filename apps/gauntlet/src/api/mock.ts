@@ -70,15 +70,15 @@ export const mockApi: GauntletApi = {
     return load().filter((o) => o.run_id === runId);
   },
 
-  async getOrder(orderId) {
+  async getOrder(runId, orderId) {
     await delay();
-    return load().find((o) => o.order_id === orderId) ?? null;
+    return load().find((o) => o.order_id === orderId && o.run_id === runId) ?? null;
   },
 
-  async cancelOrder(orderId) {
+  async cancelOrder(runId, orderId) {
     await delay();
     const orders = load();
-    const order = orders.find((o) => o.order_id === orderId);
+    const order = orders.find((o) => o.order_id === orderId && o.run_id === runId);
     if (!order) throw new Error(`mock: no order ${orderId}`);
     if (order.status === "active") {
       order.status = "cancelled";

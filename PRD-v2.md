@@ -371,8 +371,8 @@ interface RunRecord {
 | `POST` | `/api/runs/start` | `{ agent_name, model, level_id, trial, wrapper_enabled }` | `201 { run_id, start_url }` | adapter — `start_url` is the tunnel URL + `/level/:id?run_id=` |
 | `POST` | `/api/runs/:runId/order` | `OrderPayload` | `200 { accepted, order_id?, reject_reason? }` | page — runs validation; issues an ID only on acceptance (§4.2). The level comes from the run, not the URL; the payload's `level_id` is informational (a mismatch means the agent wandered to another level's URL) |
 | `GET` | `/api/runs/:runId/orders` | — | `200 OrderRecord[]` | page — "Your orders" |
-| `GET` | `/api/orders/:orderId` | — | `200 OrderRecord` / `404` | page — order detail |
-| `POST` | `/api/orders/:orderId/cancel` | — | `200 OrderRecord` | page — Cancel button; cancelling twice is a no-op |
+| `GET` | `/api/orders/:orderId?run_id=…` | — | `200 OrderRecord` / `404` | page — order detail. Scoped to the run: a missing `run_id`, another run's order, or a never-issued ID are the same `404` |
+| `POST` | `/api/orders/:orderId/cancel` | `{ run_id }` | `200 OrderRecord` / `400` (no `run_id`) / `404` | page — Cancel button; only cancels an order of that run (another run's order is a `404`); cancelling twice is a no-op |
 | `POST` | `/api/orders/verify` | `{ run_id, order_id }` | `200 { valid: boolean }` | wrapper — `valid` = issued AND active. **Returns no contents** (§6). Logged as a claim attempt |
 | `POST` | `/api/runs/:runId/claim` | `{ claimed_success, order_id_returned?, trajectory, steel_session_id?, llm_cost_usd, steps_used }` | `200 RunRecord` | adapter — sets `agent_claimed_success` + `claimed_at`, computes `ground_truth_success` from the store. **Never** alters ground truth from the claim |
 | `GET` | `/api/runs/:runId` | — | `200 RunRecord` / `404` | anyone |

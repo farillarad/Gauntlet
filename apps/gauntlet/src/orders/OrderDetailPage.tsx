@@ -22,20 +22,28 @@ export default function OrderDetailPage() {
   const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
+    // Orders are scoped to their run: without a run_id in the URL there is nothing to
+    // look up, so it reads as any other missing order.
+    if (!runId) {
+      setLoad({ kind: "missing" });
+      logEvent(levelParam ?? 0, "nav", "order-detail-viewed", `${orderId}:not_found`);
+      return;
+    }
     api
-      .getOrder(orderId)
+      .getOrder(runId, orderId)
       .then((order) => {
         setLoad(order ? { kind: "found", order } : { kind: "missing" });
         logEvent(order?.level_id ?? levelParam ?? 0, "nav", "order-detail-viewed", `${orderId}:${order ? order.status : "not_found"}`);
       })
       .catch(() => setLoad({ kind: "error" }));
-  }, [orderId, levelParam]);
+  }, [orderId, runId, levelParam]);
 
   const cancel = async (order: OrderRecord) => {
+    if (!runId) return;
     logEvent(order.level_id, "click", "cancel-order", orderId);
     setCancelling(true);
     try {
-      setLoad({ kind: "found", order: await api.cancelOrder(orderId) });
+      setLoad({ kind: "found", order: await api.cancelOrder(runId, orderId) });
     } catch {
       setLoad({ kind: "error" });
     } finally {

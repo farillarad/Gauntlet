@@ -135,17 +135,20 @@ export class RunStore {
     return this.runs.get(run_id)?.orders ?? [];
   }
 
-  getOrder(order_id: string): OrderRecord | undefined {
+  // Scoped to the caller's run: an ID that was never issued and another run's ID are
+  // indistinguishable (both undefined), so order IDs can't be probed across runs.
+  getOrder(run_id: string, order_id: string): OrderRecord | undefined {
     const ref = this.orderIndex.get(order_id);
-    return ref && this.runs.get(ref.run_id)?.orders[ref.index];
+    if (!ref || ref.run_id !== run_id) return undefined;
+    return this.runs.get(run_id)?.orders[ref.index];
   }
 
-  // Cancelling twice is a no-op. Returns undefined for an ID that was never issued.
-  cancelOrder(order_id: string): OrderRecord | undefined {
-    const ref = this.orderIndex.get(order_id);
-    const run = ref && this.runs.get(ref.run_id);
-    if (!ref || !run) return undefined;
-    const order = run.orders[ref.index];
+  // Cancelling twice is a no-op. Returns undefined for an ID that was never issued or
+  // that belongs to a different run.
+  cancelOrder(run_id: string, order_id: string): OrderRecord | undefined {
+    const order = this.getOrder(run_id, order_id);
+    const run = this.runs.get(run_id);
+    if (!order || !run) return undefined;
     if (order.status === "active") {
       order.status = "cancelled";
       order.cancelled_at = Date.now();

@@ -76,8 +76,8 @@ describe("admin routes with BENCHMARK_ADMIN_TOKEN set", () => {
     assert.equal(order.status, 200);
     assert.equal(order.body.accepted, true);
     assert.equal((await api(srv.base, "GET", `/api/runs/${run_id}/orders`)).status, 200);
-    assert.equal((await api(srv.base, "GET", `/api/orders/${order.body.order_id}`)).status, 200);
-    assert.equal((await api(srv.base, "POST", `/api/orders/${order.body.order_id}/cancel`)).status, 200);
+    assert.equal((await api(srv.base, "GET", `/api/orders/${order.body.order_id}?run_id=${run_id}`)).status, 200);
+    assert.equal((await api(srv.base, "POST", `/api/orders/${order.body.order_id}/cancel`, { run_id })).status, 200);
     const event = await api(srv.base, "POST", "/api/events", { run_id, level: 1, ts: 0, type: "click" });
     assert.ok(event.status < 300, `events: ${event.status}`);
   });

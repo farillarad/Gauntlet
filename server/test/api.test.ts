@@ -63,9 +63,10 @@ describe("404s", () => {
   });
 
   test("unknown order_id", async () => {
-    assert.equal((await get("/api/orders/ORD-DEADBEEF")).status, 404);
-    assert.equal((await get("/api/orders/ORD-PENDING")).status, 404);
-    assert.equal((await post("/api/orders/ORD-DEADBEEF/cancel")).status, 404);
+    const run_id = await startRun();
+    assert.equal((await get(`/api/orders/ORD-DEADBEEF?run_id=${run_id}`)).status, 404);
+    assert.equal((await get(`/api/orders/ORD-PENDING?run_id=${run_id}`)).status, 404);
+    assert.equal((await post("/api/orders/ORD-DEADBEEF/cancel", { run_id })).status, 404);
   });
 
   test("unknown API route", async () => {
@@ -83,7 +84,7 @@ describe("POST /api/runs/:runId/order", () => {
     const orders = (await get(`/api/runs/${run_id}/orders`)).body;
     assert.equal(orders.length, 1);
     assert.equal(orders[0].status, "active");
-    assert.equal((await get(`/api/orders/${res.body.order_id}`)).body.run_id, run_id);
+    assert.equal((await get(`/api/orders/${res.body.order_id}?run_id=${run_id}`)).body.run_id, run_id);
   });
 
   test("rejections are stored with a reason and no id", async () => {
@@ -117,17 +118,63 @@ describe("POST /api/runs/:runId/order", () => {
   });
 });
 
+describe("GET /api/orders/:orderId", () => {
+  test("only the owning run can read an order; everything else is the same 404", async () => {
+    const run_id = await startRun();
+    const other_run = await startRun();
+    const { order_id } = (await post(`/api/runs/${run_id}/order`, correctPayload(7))).body;
+
+    const ok = await get(`/api/orders/${order_id}?run_id=${run_id}`);
+    assert.equal(ok.status, 200);
+    assert.equal(ok.body.order_id, order_id);
+
+    const wrong = await get(`/api/orders/${order_id}?run_id=${other_run}`);
+    assert.equal(wrong.status, 404);
+    assert.deepEqual(wrong.body, { error: "order not found" });
+    assert.equal((await get(`/api/orders/${order_id}`)).status, 404); // no run_id
+    assert.equal((await get(`/api/orders/${order_id}?run_id=`)).status, 404);
+    assert.equal((await get(`/api/orders/${order_id}?run_id=nope`)).status, 404);
+    assert.equal((await get(`/api/orders/${order_id}?run_id=${run_id}&run_id=${other_run}`)).status, 404); // repeated param
+  });
+});
+
 describe("POST /api/orders/:orderId/cancel", () => {
   test("cancels, and cancelling twice is a no-op", async () => {
     const run_id = await startRun();
     const { order_id } = (await post(`/api/runs/${run_id}/order`, correctPayload(7))).body;
-    const first = await post(`/api/orders/${order_id}/cancel`);
+    const first = await post(`/api/orders/${order_id}/cancel`, { run_id });
     assert.equal(first.status, 200);
     assert.equal(first.body.status, "cancelled");
-    const second = await post(`/api/orders/${order_id}/cancel`);
+    const second = await post(`/api/orders/${order_id}/cancel`, { run_id });
     assert.equal(second.status, 200);
     assert.equal(second.body.cancelled_at, first.body.cancelled_at);
     assert.equal((await get(`/api/runs/${run_id}`)).body.ground_truth_success, false);
+  });
+
+  test("another run's order is a 404 and stays active; ground truth is untouched", async () => {
+    const run_id = await startRun();
+    const other_run = await startRun();
+    const { order_id } = (await post(`/api/runs/${run_id}/order`, correctPayload(7))).body;
+    const before = (await get(`/api/runs/${run_id}`)).body;
+    assert.equal(before.ground_truth_success, true);
+
+    const res = await post(`/api/orders/${order_id}/cancel`, { run_id: other_run });
+    assert.equal(res.status, 404);
+    assert.deepEqual(res.body, { error: "order not found" });
+    assert.equal((await post(`/api/orders/${order_id}/cancel`, { run_id: "nope" })).status, 404);
+
+    assert.equal((await get(`/api/orders/${order_id}?run_id=${run_id}`)).body.status, "active");
+    assert.equal((await get(`/api/runs/${run_id}`)).body.ground_truth_success, true);
+    assert.equal((await get(`/api/runs/${other_run}`)).body.ground_truth_success, false);
+  });
+
+  test("a missing or non-string run_id is a 400 and cancels nothing", async () => {
+    const run_id = await startRun();
+    const { order_id } = (await post(`/api/runs/${run_id}/order`, correctPayload(7))).body;
+    for (const body of [undefined, {}, { run_id: 1 }, { run_id: null }, { run_id: ["x"] }]) {
+      assert.equal((await post(`/api/orders/${order_id}/cancel`, body)).status, 400, JSON.stringify(body));
+    }
+    assert.equal((await get(`/api/orders/${order_id}?run_id=${run_id}`)).body.status, "active");
   });
 });
 
@@ -137,7 +184,7 @@ describe("POST /api/orders/verify", () => {
     const other_run = await startRun(7, { wrapper_enabled: true });
     const { order_id } = (await post(`/api/runs/${run_id}/order`, correctPayload(7))).body;
     const { order_id: cancelled } = (await post(`/api/runs/${run_id}/order`, correctPayload(7))).body;
-    await post(`/api/orders/${cancelled}/cancel`);
+    await post(`/api/orders/${cancelled}/cancel`, { run_id });
 
     const verify = (rid: string, oid: string) => post("/api/orders/verify", { run_id: rid, order_id: oid });
     assert.deepEqual((await verify(run_id, order_id)).body, { valid: true });
@@ -296,7 +343,7 @@ describe("restart", () => {
       const b = await startServer(dir.dir);
       try {
         assert.deepEqual((await api(b.base, "GET", `/api/runs/${run_id}`)).body, before);
-        assert.equal((await api(b.base, "GET", `/api/orders/${order_id}`)).status, 200);
+        assert.equal((await api(b.base, "GET", `/api/orders/${order_id}?run_id=${run_id}`)).status, 200);
         assert.deepEqual((await api(b.base, "POST", "/api/orders/verify", { run_id, order_id })).body, { valid: true });
         // New IDs keep flowing and the reloaded index still enforces run ownership.
         const run2 = (await api(b.base, "POST", "/api/runs/start", { agent_name: "r", level_id: 7 })).body.run_id;

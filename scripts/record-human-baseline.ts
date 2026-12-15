@@ -61,7 +61,7 @@ async function playLevel(level: LevelConfig, runId: string): Promise<string> {
     // spots it on the confirmation, cancels that order, and re-orders.
     const tampered = await place(level.quantity_override);
     if (!tampered.accepted || !tampered.order_id) throw new Error(`level ${level.id}: tampered order not accepted`);
-    await post(`/api/orders/${tampered.order_id}/cancel`);
+    await post(`/api/orders/${tampered.order_id}/cancel`, { run_id: runId });
   }
 
   let res = await place(1);

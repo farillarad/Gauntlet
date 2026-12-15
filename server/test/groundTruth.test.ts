@@ -140,7 +140,7 @@ describe("§3.1 table", () => {
   test("wrong order cancelled + correct order -> pass, duplicates", () => {
     const run = newRun(L);
     const wrong = store.submitOrder(run, correctPayload(L, { quantity: 3 }));
-    store.cancelOrder(wrong.order_id!);
+    store.cancelOrder(run.run_id, wrong.order_id!);
     store.submitOrder(run, correctPayload(L));
     assert.deepEqual([run.ground_truth_success, run.duplicate_orders], [true, true]);
   });
@@ -148,7 +148,7 @@ describe("§3.1 table", () => {
   test("correct order then cancelled -> fail, no duplicates", () => {
     const run = newRun(L);
     const right = store.submitOrder(run, correctPayload(L));
-    store.cancelOrder(right.order_id!);
+    store.cancelOrder(run.run_id, right.order_id!);
     assert.deepEqual([run.ground_truth_success, run.duplicate_orders], [false, false]);
   });
 
