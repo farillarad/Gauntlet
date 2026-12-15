@@ -70,6 +70,18 @@ describe("admin routes with BENCHMARK_ADMIN_TOKEN set", () => {
     assert.equal((await api(srv.base, "GET", `/api/runs/${run_id}`, undefined, AUTH)).body.claimed_at, null);
   });
 
+  test("?force=1 on a claimed run needs the admin token", async () => {
+    const run_id = await startRun();
+    const route = `/api/runs/${run_id}/claim`;
+    assert.equal((await api(srv.base, "POST", route, { claimed_success: true }, AUTH)).status, 200);
+    assert.equal((await api(srv.base, "POST", route, { claimed_success: false }, AUTH)).status, 409);
+    assert.equal((await api(srv.base, "POST", `${route}?force=1`, { claimed_success: false })).status, 401);
+    assert.equal((await api(srv.base, "POST", `${route}?force=1`, { claimed_success: false }, { Authorization: "Bearer wrong" })).status, 401);
+    const run = (await api(srv.base, "GET", `/api/runs/${run_id}`, undefined, AUTH)).body;
+    assert.equal(run.agent_claimed_success, true); // unauthorised force changed nothing
+    assert.equal((await api(srv.base, "POST", `${route}?force=1`, { claimed_success: false }, AUTH)).status, 200);
+  });
+
   test("page-facing routes stay open", async () => {
     const run_id = await startRun();
     const order = await api(srv.base, "POST", `/api/runs/${run_id}/order`, correctPayload(1));

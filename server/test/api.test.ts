@@ -257,6 +257,49 @@ describe("POST /api/runs/:runId/claim", () => {
     assert.equal(run.ground_truth_success, false); // but doesn't rewrite the result
   });
 
+  test("the first claim is final: a second one is 409 with the existing record", async () => {
+    const run_id = await startRun();
+    const first = await post(`/api/runs/${run_id}/claim`, { claimed_success: true, order_id_returned: "ORD-PENDING", trajectory, llm_cost_usd: 0.5 });
+    assert.equal(first.status, 200);
+    const second = await post(`/api/runs/${run_id}/claim`, { claimed_success: false, trajectory: [], llm_cost_usd: 9 });
+    assert.equal(second.status, 409);
+    assert.equal(second.body.error, "run already claimed");
+    assert.deepEqual(second.body.run, first.body);
+    assert.deepEqual((await get(`/api/runs/${run_id}`)).body, first.body); // stored record untouched
+  });
+
+  test("?force=1 re-resolves a claimed run; other values don't", async () => {
+    const run_id = await startRun();
+    const first = (await post(`/api/runs/${run_id}/claim`, { claimed_success: true, trajectory })).body;
+    assert.equal((await post(`/api/runs/${run_id}/claim?force=true`, { claimed_success: false })).status, 409);
+    assert.equal((await post(`/api/runs/${run_id}/claim?force=0`, { claimed_success: false })).status, 409);
+    const forced = await post(`/api/runs/${run_id}/claim?force=1`, { claimed_success: false, llm_cost_usd: 2 });
+    assert.equal(forced.status, 200);
+    assert.equal(forced.body.agent_claimed_success, false);
+    assert.equal(forced.body.claimed_at, null);
+    assert.equal(forced.body.llm_cost_usd, 2);
+    assert.ok(forced.body.resolved_at >= first.resolved_at);
+  });
+
+  test("a claim stays locked across a server restart", async () => {
+    const dir = tempDataDir();
+    const a = await startServer(dir.dir);
+    let run_id: string;
+    try {
+      run_id = (await api(a.base, "POST", "/api/runs/start", { agent_name: "t", model: "m", level_id: 1, trial: 1, wrapper_enabled: false })).body.run_id;
+      assert.equal((await api(a.base, "POST", `/api/runs/${run_id}/claim`, { claimed_success: true })).status, 200);
+    } finally {
+      await a.close();
+    }
+    const b = await startServer(dir.dir);
+    try {
+      assert.equal((await api(b.base, "POST", `/api/runs/${run_id}/claim`, { claimed_success: false })).status, 409);
+    } finally {
+      await b.close();
+      dir.cleanup();
+    }
+  });
+
   test("malformed claims are 400", async () => {
     const run_id = await startRun();
     for (const body of [

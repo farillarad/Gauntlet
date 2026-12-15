@@ -57,7 +57,10 @@ export function runsRouter(store: RunStore, admin: RequestHandler): Router {
     if (!run) return res.status(404).json({ error: "unknown run_id" });
     const parsed = parseClaim(req.body);
     if (!parsed.ok) return res.status(400).json({ error: parsed.error });
-    res.json(store.claim(run, parsed.value));
+    // The first claim is final. ?force=1 re-resolves; this route is already behind `admin`.
+    const { run: claimed, locked } = store.claim(run, parsed.value, { force: req.query.force === "1" });
+    if (locked) return res.status(409).json({ error: "run already claimed", run: claimed });
+    res.json(claimed);
   });
 
   return router;

@@ -222,6 +222,10 @@ class GauntletClient:
         resp = self.http.post(f"{self.server_url}/api/runs/{run_id}/claim", json=body, timeout=15)
         if resp.status_code == 404:
             return None  # v1 server — route not there yet
+        if resp.status_code == 409:
+            # The first claim is final; the server returns the record it already holds.
+            print(f"  note: run {run_id} was already claimed; using the existing record")
+            return resp.json()["run"]
         resp.raise_for_status()
         return resp.json()
 

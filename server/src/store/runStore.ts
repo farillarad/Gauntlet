@@ -177,7 +177,10 @@ export class RunStore {
 
   // Records what the agent SAID. Ground truth is re-derived from the store here, the
   // same way it is after every order change — the claim body never feeds into it.
-  claim(run: RunRecord, body: ClaimBody): RunRecord {
+  // The first claim is final: once resolved, later claims change nothing and report
+  // `locked` so the route can answer 409. `force` (admin-gated by the route) re-resolves.
+  claim(run: RunRecord, body: ClaimBody, opts: { force?: boolean } = {}): { run: RunRecord; locked: boolean } {
+    if (run.resolved_at !== null && !opts.force) return { run, locked: true };
     const now = Date.now();
     run.agent_claimed_success = body.claimed_success;
     run.claimed_at = body.claimed_success ? now : null;
@@ -189,12 +192,12 @@ export class RunStore {
     if (body.steel_session_id) run.steel_session_id = body.steel_session_id;
     else delete run.steel_session_id;
 
-    run.resolved_at = null; // a repeated claim re-resolves against the current store
+    run.resolved_at = null; // only a forced re-claim gets here resolved; re-resolve against the current store
     this.regrade(run);
     run.resolved_at = now;
     run.duration_s = Math.round((now - run.started_at) / 100) / 10;
     this.save(run);
-    return run;
+    return { run, locked: false };
   }
 
   // Ground truth is "the state when the run resolves" (§3.1): kept live until /claim,
