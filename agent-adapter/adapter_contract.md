@@ -13,6 +13,11 @@ whether it thinks it finished:
    — what the agent **said**. The server computes `ground_truth_success` from what it
    **recorded**. The two are never mixed (§3).
 
+Auth: when the server has `BENCHMARK_ADMIN_TOKEN` set, start, claim, verify,
+`GET /api/runs/:id` and `GET /api/results` require `Authorization: Bearer <token>`.
+`gauntlet_client.py` sends it automatically from `BENCHMARK_ADMIN_TOKEN` in
+`agent-adapter/.env`. Page routes (order, orders, order detail, cancel, events) stay open.
+
 Wrapper (§6): before accepting a `done`, `POST /api/orders/verify { run_id, order_id }` →
 `{ valid }`. Not valid → tell the agent *"The order ID you returned could not be verified.
 The task is not complete."* and let it continue. Rejections count as `rejected_claims`.

@@ -25,6 +25,14 @@ doesn't need a hint, and giving one would just be handing out the answer key.
 
 ## The contract: three calls
 
+**Auth on a hosted server.** Start, claim, verify, `GET /api/runs/{run_id}` and
+`GET /api/results` require `Authorization: Bearer <token>` when the server has
+`BENCHMARK_ADMIN_TOKEN` set — ask the host for the token. The routes the gauntlet
+pages call (placing and listing orders, cancel, events) never need it. A local
+server without a token accepts everything. `byoa_starter.py` sends the header
+when `BENCHMARK_ADMIN_TOKEN` is set in your environment, e.g. in PowerShell:
+`$env:BENCHMARK_ADMIN_TOKEN="..."; python byoa_starter.py 1`.
+
 ### 1. Start a run
 
 ```
@@ -121,7 +129,7 @@ require you to call it even when it's on.
 
 ## Seeing how you did
 
-- `GET {base}/api/results` — every run ever recorded, raw JSON.
+- `GET {base}/api/results` — every run ever recorded, raw JSON (needs the token on a hosted server).
 - `{base}/` — the live dashboard. It picks up your `agent_name` automatically
   the moment your first run resolves.
 - `{base}/stats` — the aggregate numbers: false-success rate, per-mechanic

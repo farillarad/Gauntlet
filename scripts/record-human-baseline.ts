@@ -27,10 +27,14 @@ if (!/^(human|manual)/.test(NAME)) {
   throw new Error(`--name must start with "human" so the stats page files it as the human baseline (got "${NAME}")`);
 }
 
+// start and claim are admin routes: send the server's token when it has one.
+const TOKEN = process.env.BENCHMARK_ADMIN_TOKEN?.trim();
+const AUTH: Record<string, string> = TOKEN ? { Authorization: `Bearer ${TOKEN}` } : {};
+
 async function post<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch(`${SERVER}${path}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...AUTH },
     body: JSON.stringify(body ?? {}),
   });
   if (!res.ok) throw new Error(`POST ${path} -> ${res.status} ${await res.text()}`);

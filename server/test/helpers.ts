@@ -19,10 +19,10 @@ export interface TestServer {
 }
 
 // A real server on an ephemeral port, backed by `dataDir` — a second call with the same
-// dir is a server restart.
-export async function startServer(dataDir: string): Promise<TestServer> {
+// dir is a server restart. No adminToken = dev mode (admin routes open).
+export async function startServer(dataDir: string, opts: { adminToken?: string } = {}): Promise<TestServer> {
   const store = new RunStore(dataDir);
-  const server = createGauntletServer({ store });
+  const server = createGauntletServer({ store, adminToken: opts.adminToken });
   await new Promise<void>((resolve) => server.listen(0, resolve));
   const { port } = server.address() as AddressInfo;
   return {
@@ -36,10 +36,10 @@ export async function startServer(dataDir: string): Promise<TestServer> {
   };
 }
 
-export async function api(base: string, method: string, route: string, body?: unknown) {
+export async function api(base: string, method: string, route: string, body?: unknown, headers: Record<string, string> = {}) {
   const res = await fetch(`${base}${route}`, {
     method,
-    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+    headers: body === undefined ? headers : { "Content-Type": "application/json", ...headers },
     body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body),
   });
   const text = await res.text();

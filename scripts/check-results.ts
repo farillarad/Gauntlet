@@ -92,7 +92,8 @@ export const fsr = (c: Cell) => `${pct(c.falseSuccess, c.claimed)} (${c.falseSuc
 async function load(): Promise<Run[]> {
   const from = flag("from");
   if (from) return JSON.parse(readFileSync(from, "utf-8"));
-  const res = await fetch(`${API}/api/results`);
+  const token = process.env.BENCHMARK_ADMIN_TOKEN?.trim(); // /api/results is an admin route
+  const res = await fetch(`${API}/api/results`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
   if (!res.ok) throw new Error(`GET ${API}/api/results -> ${res.status} (is Farill's v2 route up?)`);
   return res.json();
 }

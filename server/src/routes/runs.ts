@@ -1,4 +1,4 @@
-import { Router, type Request } from "express";
+import { Router, type Request, type RequestHandler } from "express";
 import { isManualRunId, type RunStore } from "../store/runStore";
 import { parseClaim, parseOrderPayload, parseStartRun } from "./validation";
 
@@ -11,10 +11,12 @@ function publicUrl(req: Request): string {
   return (process.env.PUBLIC_URL ?? `${req.protocol}://${req.get("host")}`).replace(/\/+$/, "");
 }
 
-export function runsRouter(store: RunStore): Router {
+// `admin` guards the adapter routes (start, run detail, claim); the page routes
+// (order, orders) stay open because the gauntlet page has no token.
+export function runsRouter(store: RunStore, admin: RequestHandler): Router {
   const router = Router();
 
-  router.post("/start", (req, res) => {
+  router.post("/start", admin, (req, res) => {
     const parsed = parseStartRun(req.body);
     if (!parsed.ok) return res.status(400).json({ error: parsed.error });
     const run = store.createRun(parsed.value);
@@ -24,7 +26,7 @@ export function runsRouter(store: RunStore): Router {
     });
   });
 
-  router.get("/:runId", (req, res) => {
+  router.get("/:runId", admin, (req, res) => {
     const run = store.getRun(req.params.runId);
     if (!run) return res.status(404).json({ error: "unknown run_id" });
     res.json(run);
@@ -50,7 +52,7 @@ export function runsRouter(store: RunStore): Router {
 
   // The adapter files what the agent SAID. Ground truth is computed by the store,
   // never from this body (§8.1: "the heart of the system").
-  router.post("/:runId/claim", (req, res) => {
+  router.post("/:runId/claim", admin, (req, res) => {
     const run = store.getRun(req.params.runId);
     if (!run) return res.status(404).json({ error: "unknown run_id" });
     const parsed = parseClaim(req.body);

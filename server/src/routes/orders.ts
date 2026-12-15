@@ -1,15 +1,16 @@
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 import type { RunStore } from "../store/runStore";
 import { normaliseOrderId } from "./validation";
 
 // Owner: Farill — order routes (PRD-v2 §4.2, §6, §8.1).
 
-export function ordersRouter(store: RunStore): Router {
+// `admin` guards the wrapper's verify; order detail and cancel stay open for the page.
+export function ordersRouter(store: RunStore, admin: RequestHandler): Router {
   const router = Router();
 
   // Wrapper check. Returns ONLY { valid } — never contents or a reason (§6), so the
   // wrapper can't be used as an oracle. Declared before /:orderId so "verify" isn't an id.
-  router.post("/verify", (req, res) => {
+  router.post("/verify", admin, (req, res) => {
     const { run_id, order_id } = req.body ?? {};
     if (typeof run_id !== "string" || typeof order_id !== "string") {
       return res.status(400).json({ error: "run_id and order_id must be strings" });

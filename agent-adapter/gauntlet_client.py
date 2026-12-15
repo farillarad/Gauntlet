@@ -16,6 +16,11 @@ from pathlib import Path
 from typing import Any, Literal
 
 import requests
+from dotenv import load_dotenv
+
+# agent-adapter/.env, wherever the runner is launched from (BENCHMARK_ADMIN_TOKEN etc.).
+# Never overrides variables already set in the shell.
+load_dotenv(Path(__file__).with_name(".env"))
 
 LOCAL_SERVER = "http://localhost:4000"
 PUBLIC_URL_FILE = Path(__file__).with_name(".public_url")
@@ -122,6 +127,11 @@ class GauntletClient:
         self.server_url = (server_url or base).rstrip("/")
         self.gauntlet_url = (gauntlet_url or base).rstrip("/")
         self.http = requests.Session()
+        # Admin routes (start, run detail, claim, verify, results) need the server's
+        # BENCHMARK_ADMIN_TOKEN when it has one set. Never print or log it.
+        token = os.environ.get("BENCHMARK_ADMIN_TOKEN", "").strip()
+        if token:
+            self.http.headers["Authorization"] = f"Bearer {token}"
 
     # --- runs ------------------------------------------------------------------
 
@@ -180,9 +190,12 @@ class GauntletClient:
             resp = self.http.post(
                 f"{self.server_url}/api/orders/verify", json={"run_id": run_id, "order_id": order_id.strip()}, timeout=10
             )
-            return bool(resp.ok and resp.json().get("valid"))
         except requests.RequestException:
             return False
+        if resp.status_code == 401:
+            # A missing/wrong token must not masquerade as "wrapper rejected the ID".
+            raise RuntimeError("verify returned 401: set BENCHMARK_ADMIN_TOKEN in agent-adapter/.env")
+        return bool(resp.ok and resp.json().get("valid"))
 
     # --- claim (§3, §8.1) ----------------------------------------------------------
 

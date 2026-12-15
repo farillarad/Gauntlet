@@ -210,6 +210,7 @@ export default function Cockpit() {
         <div className="cockpit-byoa-base"><span className="cockpit-eyebrow">Server base URL</span><code>{baseUrl}</code><span>This is just where this dashboard is currently pointed — if the gauntlet is hosted elsewhere for this run, ask whoever's hosting it.</span></div>
         <pre className="cockpit-byoa-snippet">{`curl -X POST ${baseUrl}/api/runs/start \\
   -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer <token from your host>" \\
   -d '{"agent_name": "your-agent-name", "level_id": 1}'
 
 → 201 { "run_id": "...", "start_url": "..." }`}</pre>

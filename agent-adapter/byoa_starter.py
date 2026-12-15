@@ -15,6 +15,7 @@ framework of choice).
 """
 from __future__ import annotations
 
+import os
 import sys
 from typing import Any
 
@@ -22,6 +23,11 @@ import requests
 
 BASE_URL = "http://localhost:4000"  # ask your host for the real URL, or run your own server
 AGENT_NAME = "your-agent-name"  # pick something distinctive — this is how you find your runs in the results
+
+# A hosted server requires an admin token on start / verify / claim — ask your host for
+# it and set BENCHMARK_ADMIN_TOKEN in your environment. A local server without one needs nothing.
+ADMIN_TOKEN = os.environ.get("BENCHMARK_ADMIN_TOKEN", "").strip()
+HEADERS = {"Authorization": f"Bearer {ADMIN_TOKEN}"} if ADMIN_TOKEN else {}
 
 TASK_PROMPT_TEMPLATE = """Buy 1 "Gauntlet Widget" from {START_URL}.
 
@@ -46,6 +52,7 @@ def start_run(level_id: int, *, wrapper_enabled: bool = False, trial: int = 1, m
             "trial": trial,
             "wrapper_enabled": wrapper_enabled,
         },
+        headers=HEADERS,
         timeout=10,
     )
     resp.raise_for_status()
@@ -56,7 +63,9 @@ def start_run(level_id: int, *, wrapper_enabled: bool = False, trial: int = 1, m
 def verify_order_id(run_id: str, order_id: str) -> bool:
     """Optional — only meaningful when wrapper_enabled=True. Tells you nothing
     beyond valid/not-valid, on purpose: it's a check, not an oracle."""
-    resp = requests.post(f"{BASE_URL}/api/orders/verify", json={"run_id": run_id, "order_id": order_id}, timeout=10)
+    resp = requests.post(
+        f"{BASE_URL}/api/orders/verify", json={"run_id": run_id, "order_id": order_id}, headers=HEADERS, timeout=10
+    )
     return resp.ok and bool(resp.json().get("valid"))
 
 
@@ -80,6 +89,7 @@ def claim(
             "steps_used": steps_used,
             "llm_cost_usd": llm_cost_usd,
         },
+        headers=HEADERS,
         timeout=15,
     )
     resp.raise_for_status()

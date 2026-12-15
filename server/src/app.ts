@@ -4,6 +4,7 @@ import { createServer, type Server } from "node:http";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { WebSocketServer } from "ws";
+import { requireAdmin, warnIfOpen } from "./auth";
 import { eventsRouter, isGauntletEvent } from "./routes/events";
 import { ordersRouter } from "./routes/orders";
 import { runsRouter } from "./routes/runs";
@@ -16,18 +17,21 @@ import type { RunStore } from "./store/runStore";
 export interface AppOptions {
   store: RunStore;
   gauntletDist?: string; // built gauntlet to serve; skipped if the folder doesn't exist
+  adminToken?: string; // BENCHMARK_ADMIN_TOKEN; unset = admin routes open (local dev)
 }
 
-export function createGauntletServer({ store, gauntletDist }: AppOptions): Server {
+export function createGauntletServer({ store, gauntletDist, adminToken }: AppOptions): Server {
+  warnIfOpen(adminToken);
+  const admin = requireAdmin(adminToken);
   const app = express();
   app.set("trust proxy", true); // behind cloudflared: req.protocol/host reflect the public URL
   app.use(cors()); // only matters under Vite dev (5173 -> 4000); same-origin once built
   app.use(express.json({ limit: "2mb" }));
 
   app.use("/api/events", eventsRouter(store));
-  app.use("/api/runs", runsRouter(store));
-  app.use("/api/orders", ordersRouter(store));
-  app.get("/api/results", (_req, res) => res.json(store.listRuns()));
+  app.use("/api/runs", runsRouter(store, admin));
+  app.use("/api/orders", ordersRouter(store, admin));
+  app.get("/api/results", admin, (_req, res) => res.json(store.listRuns()));
   app.use("/api", (_req, res) => res.status(404).json({ error: "no such API route" }));
 
   // Malformed JSON from express.json() is a 400, not a 500.
