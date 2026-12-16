@@ -9,5 +9,6 @@ __pycache__/
 apps/gauntlet/dist/
 build/
 data/runs/*.json
+data/grupaai/
 dist/
 node_modules/

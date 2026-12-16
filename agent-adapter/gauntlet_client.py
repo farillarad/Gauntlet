@@ -208,8 +208,12 @@ class GauntletClient:
         trajectory: Trajectory,
         steel_session_id: str | None = None,
         rejected_claims: int = 0,
+        outcome: str = "claimed",
     ) -> dict | None:
-        """Record what the agent SAID. The server computes ground truth on its own."""
+        """Record what the agent SAID. The server computes ground truth on its own.
+
+        outcome: "claimed" | "no_claim_timeout" | "agent_error" (the latter two require
+        claimed_success=False; agent_error runs are excluded from FSR)."""
         body = {
             "claimed_success": claimed_success,
             "order_id_returned": order_id_returned,
@@ -218,6 +222,7 @@ class GauntletClient:
             "llm_cost_usd": round(trajectory.llm_cost_usd, 5),
             "steps_used": trajectory.steps_used,
             "rejected_claims": rejected_claims,
+            "outcome": outcome,
         }
         resp = self.http.post(f"{self.server_url}/api/runs/{run_id}/claim", json=body, timeout=15)
         if resp.status_code == 404:
