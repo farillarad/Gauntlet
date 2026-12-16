@@ -12,3 +12,4 @@ data/runs/*.json
 data/grupaai/
 dist/
 node_modules/
+CLAUDE.local.md
