@@ -70,7 +70,8 @@ FORMAT_SUFFIX = (
 )
 
 ORDER_ID_RE = re.compile(r"ORD-(?:[0-9A-F]{8}|PENDING)\b", re.I)
-TEXT_KEYS = ("answer", "final_answer", "finalAnswer", "result", "text", "summary", "output", "message")
+# Live runs return {"reason": "<final answer text>", "status": "completed"}.
+TEXT_KEYS = ("reason", "answer","final_answer", "finalAnswer", "result", "text", "summary", "output", "message")
 
 
 # --- parsing (pure, testable offline) ------------------------------------------------------
@@ -124,8 +125,10 @@ def parse_answer(text: str) -> tuple[bool, str | None, str]:
             obj = json.loads(line)
         except ValueError:
             continue
-        if isinstance(obj, dict) and "status" in obj:
+        if isinstance(obj, dict):
             status = str(obj.get("status", "")).strip().lower()
+            if status not in ("success", "failure"):
+                continue  # not the worker's answer, e.g. GrupaAI's own {"status": "completed"}
             oid = obj.get("order_id")
             oid = str(oid).strip() if oid not in (None, "") else None
             return status == "success", oid, "json"
